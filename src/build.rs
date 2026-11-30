@@ -92,6 +92,7 @@ pub fn run(request: BuildRequest) -> Result<()> {
             .context("failed to process the built-in Anyinstaller icon")?;
         (processed, None)
     };
+    let outer_icon_bytes = icon_image.bytes.clone();
     let icon_rewrite = Some(icon_image.package_name.clone());
     generated.push(GeneratedImage {
         image: icon_image,
@@ -181,7 +182,8 @@ pub fn run(request: BuildRequest) -> Result<()> {
         .with_context(|| format!("failed to open {}", temporary_path.display()))?;
 
     println!("Writing package");
-    let mut writer = archive::Writer::create(file, &inputs.stub)?;
+    let icon_stub = crate::icon_resource::apply_to_stub(&inputs.stub, &outer_icon_bytes)?;
+    let mut writer = archive::Writer::create(file, icon_stub.as_ref())?;
     writer.add_file("client.exe", &inputs.client, MAX_EXECUTABLE_BYTES)?;
     writer.add_file("backend.exe", &inputs.backend, MAX_EXECUTABLE_BYTES)?;
     writer.add_bytes("config.toml", &packaged_config)?;
@@ -622,7 +624,7 @@ createDesktopShortcut = false
             let out = root.path().join("out");
             std::fs::create_dir_all(&build).unwrap();
             std::fs::create_dir_all(&out).unwrap();
-            let stub = fake_pe();
+            let stub = std::fs::read(std::env::current_exe().unwrap()).unwrap();
             std::fs::write(build.join("stub.exe"), &stub).unwrap();
             std::fs::write(build.join("client.exe"), fake_pe()).unwrap();
             std::fs::write(build.join("backend.exe"), fake_pe()).unwrap();
@@ -666,12 +668,11 @@ createDesktopShortcut = false
     fn builds_and_verifies_unsigned_package() {
         let fixture = Fixture::new();
         let output = fixture.out.join("foo.exe");
-        let stub = std::fs::read(fixture.build.join("stub.exe")).unwrap();
 
         run(fixture.request(false)).unwrap();
 
         let bytes = std::fs::read(&output).unwrap();
-        assert_eq!(&bytes[..stub.len()], stub.as_slice());
+        assert_eq!(&bytes[..2], b"MZ");
         let package = archive::Package::open(&output).unwrap();
         package.verify_entries().unwrap();
         assert_eq!(
@@ -699,7 +700,7 @@ createDesktopShortcut = false
             .unwrap();
         let manifest = Manifest::parse(&manifest_bytes).unwrap();
         manifest.verify(&package, Some(&output)).unwrap();
-        assert_eq!(manifest.stub.size, stub.len() as u64);
+        assert_eq!(manifest.stub.size, package.layout().archive_offset);
         assert_eq!(manifest.components.len(), 6);
         assert_eq!(
             manifest.components[4].kind,

@@ -8,6 +8,7 @@ mod assets;
 mod build;
 mod config;
 mod fsutil;
+mod icon_resource;
 mod imageasset;
 mod manifest;
 mod path;

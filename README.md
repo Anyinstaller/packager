@@ -19,9 +19,10 @@ covered by the `AIPD` hash directory and by the Authenticode signature.
 - A trusted public code-signing certificate (`.pfx` or certificate store
   thumbprint) for release builds
 
-`--unsigned` is intended for local development. Public release builds are
-not recommended without Authenticode signing; the release stub still verifies
-Authenticode before reading the package.
+`--unsigned` is intended for local development and certificate-less
+distribution. Stub v0.1.2+ accepts a completely unsigned package without a
+prompt, while still rejecting invalid or tampered signatures. Public release
+builds should use Authenticode when a certificate is available.
 
 ## Build
 
@@ -155,7 +156,7 @@ archive offset.
 - PNG, JPEG, WebP and ICO sources are decoded with the `image` crate.
 - AVIF sources are decoded with `oxideav-avif`.
 - Icons are re-encoded as a multi-size ICO (`assets/icon.ico`) with frames from
-  16 to 256 pixels.
+  16 to 256 pixels and written into the outer executable's icon resources.
 - PNG backgrounds stay PNG; JPEG backgrounds are re-encoded as JPEG; WebP and
   AVIF backgrounds are re-encoded as lossless WebP.
 - Metadata and auxiliary chunks are discarded by re-encoding.
