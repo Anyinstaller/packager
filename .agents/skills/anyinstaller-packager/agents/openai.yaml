@@ -1,0 +1,4 @@
+interface:
+  display_name: "Anyinstaller Packager"
+  short_description: "安全构建并验证 Anyinstaller AIP v1 单文件安装器"
+  default_prompt: "使用 $anyinstaller-packager 构建并验证 AIP v1 单文件安装器。"

@@ -116,6 +116,19 @@ moved into place only after every validation and signature check passes. A
 failed build leaves no output and removes its temporary file. Without
 `--force`, an existing output file is never replaced.
 
+## AI skill
+
+A repo-scoped Codex skill is included at:
+
+```text
+.agents/skills/anyinstaller-packager/SKILL.md
+```
+
+It guides agents through build-input preparation, signing-mode selection,
+payload executable selection, secret handling and post-build verification.
+Invoke `$anyinstaller-packager` in clients that support Codex skills. The skill
+does not publish releases or run installers without a separate request.
+
 ## Validation
 
 Before writing the archive, the packager validates:
