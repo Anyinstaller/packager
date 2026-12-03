@@ -26,6 +26,9 @@ description: 构建、验证和排查 Anyinstaller AIP v1 单文件安装器时�
 - 安装快捷方式的目标来自 payload 中的 EXE。多个 EXE 时，让一个根目录 EXE 的主文件名与 `config.name`（Windows 文件名清理后）唯一匹配，或保证根目录只有一个 EXE；否则 backend 会拒绝安装。
 - `stub.exe` 必须没有现成的 Authenticode 证书表；签名针对最终生成的安装器，而不是输入 stub。
 - `config.toml` 中的图片源路径可以是本机路径；打包器会把资源嵌入并重写为包内相对路径。不要手工把本机绝对路径留在最终配置里。
+- 升级包必须设置稳定的 `appId` 和单调递增的 `versionCode`；默认拒绝降级，只有 `[upgrade] allowDowngrade = true` 才允许。
+- backend 会在安装根目录写入 `.aip-install.toml`；payload 不得包含该保留路径。升级保留非托管文件，但不要承诺自动清理旧版本遗留文件。
+- 新 client 的 `queryInstallState` / `installState` 只是预展示；必须以 `startInstall` 时 backend 重算的结果和 `installFinished` 为准。
 - 打包器会在写入后重新打开、校验哈希、清单和资源引用。不要用“文件已生成”代替“构建成功”。
 - 最终发布目录只应保留安装器文件；运行依赖必须已嵌入。
 

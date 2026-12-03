@@ -52,6 +52,14 @@ UNC/device paths, reparse points and non-files are rejected. Source images are
 decoded and re-encoded before being written to `assets\`; the packaged
 configuration is rewritten to the package-relative path.
 
+Upgrade-aware packages may also set the optional `appId`, `version`, and
+`versionCode` fields plus `[upgrade] allowDowngrade`. The packager validates
+those fields and preserves them in the packaged config. The runtime backend,
+not the packager, writes the `.aip-install.toml` receipt and enforces version
+ordering.
+
+`payload.zip` may not contain the reserved `.aip-install.toml` path.
+
 `stub.exe` must be an unsigned PE image. The packager rejects a stub with an
 existing Authenticode certificate table: signing the final `foo.exe` replaces
 that table and could truncate the appended archive. The final package is signed
@@ -134,7 +142,8 @@ does not publish releases or run installers without a separate request.
 Before writing the archive, the packager validates:
 
 1. `config.toml`: UTF-8 without BOM, valid TOML, protocol 1, required fields,
-   name length/characters, install-location shape and protected roots.
+   name length/characters, optional upgrade metadata/policy, install-location
+   shape and protected roots.
 2. `payload.zip`: valid ZIP, at least one file, at most 100,000 entries, only
    store/deflate, no encryption, symlinks or reparse points, safe relative
    paths, no file/directory conflicts, per-file and total size limits,

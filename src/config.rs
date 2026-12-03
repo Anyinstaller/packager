@@ -13,6 +13,10 @@ pub const MAX_NAME_CHARS: usize = 128;
 pub struct ParsedConfig {
     pub protocol: i64,
     pub name: String,
+    pub app_id: Option<String>,
+    pub version: Option<String>,
+    pub version_code: Option<i64>,
+    pub allow_downgrade: bool,
     pub icon: Option<String>,
     pub background: Option<String>,
     pub install_location: String,
@@ -55,6 +59,30 @@ impl ParsedConfig {
         };
         validate_name(&name)?;
 
+        let app_id = optional_string(table.get("appId"), "appId")?;
+        if let Some(app_id) = &app_id {
+            validate_app_id(app_id)?;
+        }
+        let version = optional_string(table.get("version"), "version")?;
+        if let Some(version) = &version {
+            validate_version(version)?;
+        }
+        let version_code = match table.get("versionCode") {
+            Some(Value::Integer(value)) if *value >= 0 => Some(*value),
+            Some(Value::Integer(_)) => bail!("versionCode must not be negative"),
+            Some(_) => bail!("versionCode must be an integer"),
+            None => None,
+        };
+        let allow_downgrade = match table.get("upgrade") {
+            Some(Value::Table(value)) => match value.get("allowDowngrade") {
+                Some(Value::Boolean(value)) => *value,
+                Some(_) => bail!("upgrade.allowDowngrade must be a boolean"),
+                None => false,
+            },
+            Some(_) => bail!("[upgrade] must be a table"),
+            None => false,
+        };
+
         let icon = optional_string(table.get("icon"), "icon")?;
         let background = optional_string(table.get("background"), "background")?;
 
@@ -85,6 +113,10 @@ impl ParsedConfig {
         Ok(Self {
             protocol,
             name,
+            app_id,
+            version,
+            version_code,
+            allow_downgrade,
             icon,
             background,
             install_location,
@@ -156,6 +188,25 @@ fn validate_name(name: &str) -> Result<()> {
     Ok(())
 }
 
+fn validate_app_id(value: &str) -> Result<()> {
+    if value.is_empty()
+        || value.len() > 128
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
+    {
+        bail!("appId must be 1-128 ASCII letters, digits, dots, dashes or underscores");
+    }
+    Ok(())
+}
+
+fn validate_version(value: &str) -> Result<()> {
+    if value.is_empty() || value.chars().count() > 64 || value.chars().any(char::is_control) {
+        bail!("version must be 1-64 characters without control characters");
+    }
+    Ok(())
+}
+
 fn optional_string(value: Option<&Value>, field: &str) -> Result<Option<String>> {
     let Some(value) = value else {
         return Ok(None);
@@ -180,9 +231,15 @@ mod tests {
     const VALID: &str = r#"
 protocol = 1
 name = "Example App"
+appId = "com.example.app"
+version = "1.2.3"
+versionCode = 10203
 icon = 'C:\Users\Ali\Pictures\app.ico'
 background = 'C:\Users\Ali\Pictures\bg.avif'
 unknownKey = "kept"
+
+[upgrade]
+allowDowngrade = false
 
 [defaults]
 installLocation = '%LocalAppData%\Programs\Example App'
@@ -195,6 +252,10 @@ createDesktopShortcut = false
         let config = ParsedConfig::parse(VALID.as_bytes()).unwrap();
         assert_eq!(config.protocol, 1);
         assert_eq!(config.name, "Example App");
+        assert_eq!(config.app_id.as_deref(), Some("com.example.app"));
+        assert_eq!(config.version.as_deref(), Some("1.2.3"));
+        assert_eq!(config.version_code, Some(10203));
+        assert!(!config.allow_downgrade);
         assert_eq!(
             config.icon.as_deref(),
             Some(r"C:\Users\Ali\Pictures\app.ico")
@@ -231,6 +292,9 @@ createDesktopShortcut = true
             ("protocol = 1\nname = \"X\"\nicon = 1\n[defaults]\ninstallLocation = 'C:\\X'\ncreateStartMenuFolder = true\ncreateDesktopShortcut = true", "icon"),
             ("protocol = 1\nname = \"X\"\n[defaults]\ninstallLocation = '\\\\server\\share\\X'\ncreateStartMenuFolder = true\ncreateDesktopShortcut = true", "install"),
             ("protocol = 1\nname = \"X\"\n[defaults]\ninstallLocation = 'C:\\X'\ncreateStartMenuFolder = \"yes\"\ncreateDesktopShortcut = true", "StartMenu"),
+            ("protocol = 1\nname = \"X\"\nappId = \"bad/id\"\n[defaults]\ninstallLocation = 'C:\\X'\ncreateStartMenuFolder = true\ncreateDesktopShortcut = true", "appId"),
+            ("protocol = 1\nname = \"X\"\nversionCode = -1\n[defaults]\ninstallLocation = 'C:\\X'\ncreateStartMenuFolder = true\ncreateDesktopShortcut = true", "versionCode"),
+            ("protocol = 1\nname = \"X\"\n[upgrade]\nallowDowngrade = \"yes\"\n[defaults]\ninstallLocation = 'C:\\X'\ncreateStartMenuFolder = true\ncreateDesktopShortcut = true", "allowDowngrade"),
         ];
         for (text, label) in cases {
             assert!(
@@ -256,6 +320,9 @@ createDesktopShortcut = true
         assert!(text.contains(r#"icon = "assets/icon.ico""#));
         assert!(text.contains(r#"background = "assets/background.webp""#));
         assert!(text.contains("unknownKey = \"kept\""));
+        assert!(text.contains(r#"appId = "com.example.app""#));
+        assert!(text.contains(r#"versionCode = 10203"#));
+        assert!(text.contains("[upgrade]"));
         assert!(!text.contains(r"C:\Users"));
     }
 

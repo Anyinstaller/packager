@@ -14,6 +14,7 @@ pub const MAX_TOTAL_UNCOMPRESSED: u64 = 8 * 1024 * 1024 * 1024;
 pub const MAX_FILE_UNCOMPRESSED: u64 = 4 * 1024 * 1024 * 1024;
 pub const MAX_COMPRESSION_RATIO: u64 = 100;
 pub const MAX_PAYLOAD_BYTES: u64 = 8 * 1024 * 1024 * 1024;
+pub const INSTALL_RECEIPT: &str = ".aip-install.toml";
 
 const READ_BUFFER: usize = 1024 * 1024;
 const EOCD_SIGNATURE: &[u8; 4] = b"PK\x05\x06";
@@ -166,6 +167,9 @@ pub fn validate(path: &Path) -> Result<ZipStats> {
             if normalized != trimmed {
                 bail!("ZIP paths must use '/' separators: {raw_name:?}");
             }
+            if normalized.eq_ignore_ascii_case(INSTALL_RECEIPT) {
+                bail!("payload.zip uses the reserved AIP install receipt path");
+            }
             let key = normalized.to_lowercase();
             if files.contains(&key) {
                 bail!("payload.zip has both a file and a directory named {normalized:?}");
@@ -186,6 +190,9 @@ pub fn validate(path: &Path) -> Result<ZipStats> {
             path::validate_relative_path(raw_name.as_ref()).context("invalid ZIP entry path")?;
         if normalized != raw_name.as_ref() {
             bail!("ZIP paths must use '/' separators: {raw_name:?}");
+        }
+        if normalized.eq_ignore_ascii_case(INSTALL_RECEIPT) {
+            bail!("payload.zip uses the reserved AIP install receipt path");
         }
         let size = entry.size();
         let compressed = entry.compressed_size();
@@ -362,6 +369,16 @@ mod tests {
                 ("A.txt", b"x", CompressionMethod::Stored),
                 ("a.txt", b"y", CompressionMethod::Stored),
             ],
+        );
+        assert!(validate(&path).is_err());
+    }
+
+    #[test]
+    fn rejects_reserved_install_receipt() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_zip(
+            &dir,
+            &[(INSTALL_RECEIPT, b"fake", CompressionMethod::Stored)],
         );
         assert!(validate(&path).is_err());
     }

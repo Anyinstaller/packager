@@ -21,7 +21,13 @@ build\
 ```toml
 protocol = 1
 name = "Example App"
+appId = "com.example.app"
+version = "1.0.0"
+versionCode = 10000
 background = "acrylic"
+
+[upgrade]
+allowDowngrade = false
 
 [defaults]
 installLocation = '%LocalAppData%\Programs\Example App'
@@ -35,6 +41,14 @@ createDesktopShortcut = true
 - `background`：图片路径、`acrylic`、`acrylicBlur`、`mica`、`windowsManaged`、`transparent` 或 `#RRGGBB`。
 
 `name` 不参与默认安装路径计算；`installLocation` 必须单独给出。
+
+升级元数据：
+
+- `appId`：跨版本稳定的应用身份；省略时回退到 `name`。
+- `version`：仅用于展示。
+- `versionCode`：非负整数，唯一排序依据；更低值默认视为降级并拒绝。
+- `[upgrade] allowDowngrade`：默认 `false`。
+- `.aip-install.toml` 由 backend 在安装后生成；payload 必须拒绝该保留路径。
 
 ## 签名模式
 
