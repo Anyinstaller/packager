@@ -137,6 +137,8 @@ payload executable selection, secret handling and post-build verification.
 Invoke `$anyinstaller-packager` in clients that support Codex skills. The skill
 does not publish releases or run installers without a separate request.
 
+See [Skill installation and update guide](docs/skill-install.md).
+
 ## Validation
 
 Before writing the archive, the packager validates:
