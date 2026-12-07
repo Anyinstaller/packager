@@ -1,0 +1,88 @@
+name: Sign Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to sign and update
+        required: true
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  sign-packager:
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build packager
+        run: cargo build --release --locked
+
+      - name: Prepare unsigned artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force target\unsigned | Out-Null
+          Copy-Item target\release\packager.exe target\unsigned\
+          Compress-Archive -Path target\unsigned\* -DestinationPath target\unsigned\packager-windows-x64.zip -Force
+
+      - name: Upload unsigned artifact
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: packager-unsigned
+          path: target/unsigned/packager-windows-x64.zip
+
+      - name: Submit SignPath signing request
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ secrets.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: target/signed
+
+      - name: Package signed artifact
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem target\signed -Recurse -Filter packager.exe | Select-Object -First 1
+          if ($exe) {
+            New-Item -ItemType Directory -Force target\signed-release | Out-Null
+            Copy-Item $exe.FullName target\signed-release\packager.exe -Force
+            Compress-Archive -Path target\signed-release\* -DestinationPath target\signed-release\packager-windows-x64.zip -Force
+          } else {
+            $zip = Get-ChildItem target\signed -Recurse -Filter packager-windows-x64.zip | Select-Object -First 1
+            if (-not $zip) { throw "SignPath did not produce packager.exe or packager-windows-x64.zip" }
+            New-Item -ItemType Directory -Force target\signed-release | Out-Null
+            Copy-Item $zip.FullName target\signed-release\packager-windows-x64.zip -Force
+          }
+          $asset = Get-Item target\signed-release\packager-windows-x64.zip
+          $hash = (Get-FileHash -LiteralPath $asset.FullName -Algorithm SHA256).Hash
+          "$hash  $($asset.Name)" | Set-Content -LiteralPath target\signed-release\SHA256SUMS.txt -Encoding ascii
+
+      - name: Upload signed artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: packager-signed
+          path: target/signed-release/*
+
+      - name: Update GitHub Release
+        if: env.RELEASE_TAG != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload $env:RELEASE_TAG target\signed-release\packager-windows-x64.zip target\signed-release\SHA256SUMS.txt --clobber
