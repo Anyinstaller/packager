@@ -222,6 +222,11 @@ pub fn run(request: BuildRequest) -> Result<()> {
     verify_package(&temporary_path, true, true)?;
 
     if let Some(options) = &sign_options {
+        if matches!(&options.certificate, Certificate::Pfx { .. }) {
+            println!(
+                "WARNING: PFX passwords are passed to signtool on the command line; prefer --thumbprint or a hardware token"
+            );
+        }
         println!("Signing with signtool");
         sign::sign(&temporary_path, options)?;
         println!("Verifying Authenticode signature");

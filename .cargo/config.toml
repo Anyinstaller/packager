@@ -1,0 +1,3 @@
+# Enable Control Flow Guard for native release artifacts.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "control-flow-guard=yes"]

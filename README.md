@@ -119,6 +119,11 @@ Options:
 and `--thumbprint`; it is intended for local development and is not recommended
 for public release.
 
+PFX signing necessarily passes the password to `signtool.exe` on its command
+line. Prefer `--thumbprint` with a certificate-store or hardware-token key for
+release builds. If PFX is unavoidable, restrict access to the build account and
+avoid running unrelated untrusted processes during signing.
+
 The output is first written to a temporary file in the output directory. It is
 moved into place only after every validation and signature check passes. A
 failed build leaves no output and removes its temporary file. Without
